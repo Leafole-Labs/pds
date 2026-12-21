@@ -1,0 +1,150 @@
+﻿diff --git a/dist/actor-store/actor-store.js b/dist/actor-store/actor-store.js
+index 089d158..8bd45f8 100644
+--- a/dist/actor-store/actor-store.js
++++ b/dist/actor-store/actor-store.js
+@@ -76,9 +76,10 @@ export class ActorStore {
+         this.reservedKemKeyDir = path.join(cfg.directory, 'reserved_kem_keys');
+     }
+     async getLocation(did) {
+-        assertSafePathPart(did);
++        const didPart = didPathPart(did);
++        assertSafePathPart(didPart);
+         const didHash = await crypto.sha256Hex(did);
+-        const directory = path.join(this.cfg.directory, didHash.slice(0, 2), did);
++        const directory = path.join(this.cfg.directory, didHash.slice(0, 2), didPart);
+         const dbLocation = path.join(directory, `store.sqlite`);
+         // @NOTE The signing key's file name predates KEM keys
+         const keyLocation = path.join(directory, `key`);
+@@ -291,8 +292,9 @@ export class ActorStore {
+     async reserveSigningKeypair(did) {
+         let keyLoc;
+         if (did) {
+-            assertSafePathPart(did);
+-            keyLoc = path.join(this.reservedSigningKeyDir, did);
++            const didPart = didPathPart(did);
++            assertSafePathPart(didPart);
++            keyLoc = path.join(this.reservedSigningKeyDir, didPart);
+             const maybeKey = await loadKey(keyLoc);
+             if (maybeKey) {
+                 return maybeKey.did();
+@@ -300,28 +302,30 @@ export class ActorStore {
+         }
+         const keypair = await crypto.Secp256k1Keypair.create({ exportable: true });
+         const keyDid = keypair.did();
+-        keyLoc = keyLoc ?? path.join(this.reservedSigningKeyDir, keyDid);
++        keyLoc = keyLoc ?? path.join(this.reservedSigningKeyDir, didPathPart(keyDid));
+         await mkdir(this.reservedSigningKeyDir, { recursive: true });
+         await fs.writeFile(keyLoc, await keypair.export());
+         return keyDid;
+     }
+     async getReservedSigningKeypair(signingKeyOrDid) {
+-        assertSafePathPart(signingKeyOrDid);
+-        return loadKey(path.join(this.reservedSigningKeyDir, signingKeyOrDid));
++        const part = didPathPart(signingKeyOrDid);
++        assertSafePathPart(part);
++        return loadKey(path.join(this.reservedSigningKeyDir, part));
+     }
+     // Written no-clobber: a genesis op may name the key as soon as it's returned
+     async reserveKemKeypair(did) {
+         let keyLoc;
+         if (did) {
+-            assertSafePathPart(did);
+-            keyLoc = path.join(this.reservedKemKeyDir, did);
++            const didPart = didPathPart(did);
++            assertSafePathPart(didPart);
++            keyLoc = path.join(this.reservedKemKeyDir, didPart);
+             const maybeKey = await loadKemKey(keyLoc);
+             if (maybeKey) {
+                 return maybeKey.did();
+             }
+         }
+         const keypair = await crypto.P256Keypair.create({ exportable: true });
+-        keyLoc = keyLoc ?? path.join(this.reservedKemKeyDir, keypair.did());
++        keyLoc = keyLoc ?? path.join(this.reservedKemKeyDir, didPathPart(keypair.did()));
+         await mkdir(this.reservedKemKeyDir, { recursive: true });
+         const stored = await writeKemKeyNoClobber(keyLoc, keypair);
+         return stored.did();
+@@ -329,19 +333,23 @@ export class ActorStore {
+     // A reservation is filed under the account's DID if one was given, else
+     // under the KEM public key (did:key), like reserved signing keys
+     async getReservedKemKeypair(kemKeyOrDid) {
+-        assertSafePathPart(kemKeyOrDid);
+-        return loadKemKey(path.join(this.reservedKemKeyDir, kemKeyOrDid));
++        const part = didPathPart(kemKeyOrDid);
++        assertSafePathPart(part);
++        return loadKemKey(path.join(this.reservedKemKeyDir, part));
+     }
+     /** Clears the account's reservations, filed under its DID or under each key. */
+     async clearReservedKeys(did, keys) {
+-        assertSafePathPart(did);
+-        assertSafePathPart(keys.signingKey);
+-        assertSafePathPart(keys.kemKey);
++        const didPart = didPathPart(did);
++        const signingPart = didPathPart(keys.signingKey);
++        const kemPart = didPathPart(keys.kemKey);
++        assertSafePathPart(didPart);
++        assertSafePathPart(signingPart);
++        assertSafePathPart(kemPart);
+         await Promise.all([
+-            rmIfExists(path.join(this.reservedSigningKeyDir, did)),
+-            rmIfExists(path.join(this.reservedSigningKeyDir, keys.signingKey)),
+-            rmIfExists(path.join(this.reservedKemKeyDir, did)),
+-            rmIfExists(path.join(this.reservedKemKeyDir, keys.kemKey)),
++            rmIfExists(path.join(this.reservedSigningKeyDir, didPart)),
++            rmIfExists(path.join(this.reservedSigningKeyDir, signingPart)),
++            rmIfExists(path.join(this.reservedKemKeyDir, didPart)),
++            rmIfExists(path.join(this.reservedKemKeyDir, kemPart)),
+         ]);
+     }
+     async storePlcOp(did, op) {
+@@ -409,13 +417,15 @@ const writeKemKeyNoClobber = async (loc, keypair) => {
+             assert(winner, 'kem key vanished after EEXIST');
+             return winner;
+         }
+-        // make the new directory entry durable
+-        const dirHandle = await fs.open(path.dirname(loc), 'r');
+-        try {
+-            await dirHandle.sync();
+-        }
+-        finally {
+-            await dirHandle.close();
++        // make the new directory entry durable (not supported on Windows)
++        if (process.platform !== 'win32') {
++            const dirHandle = await fs.open(path.dirname(loc), 'r');
++            try {
++                await dirHandle.sync();
++            }
++            finally {
++                await dirHandle.close();
++            }
+         }
+         return keypair;
+     }
+@@ -426,6 +436,9 @@ const writeKemKeyNoClobber = async (loc, keypair) => {
+         });
+     }
+ };
++function didPathPart(did) {
++    return process.platform === 'win32' ? did.replaceAll(':', '%3A') : did;
++}
+ function assertSafePathPart(part) {
+     const normalized = path.normalize(part);
+     assert(part === normalized &&
+diff --git a/dist/disk-blobstore.js b/dist/disk-blobstore.js
+index 9b35661..4ef4cc4 100644
+--- a/dist/disk-blobstore.js
++++ b/dist/disk-blobstore.js
+@@ -5,9 +5,12 @@ import { aggregateErrors, chunkArray, fileExists, isErrnoException, rmIfExists,
+ import { randomStr } from '@atproto/crypto';
+ import { BlobNotFoundError, } from '@atproto/repo';
+ import { blobStoreLogger as log } from './logger.js';
++function didPathPart(did) {
++    return process.platform === 'win32' ? did.replaceAll(':', '%3A') : did;
++}
+ export class DiskBlobStore {
+     constructor(did, location, tmpLocation, quarantineLocation) {
+-        this.did = did;
++        this.did = didPathPart(did);
+         this.location = location;
+         this.tmpLocation = tmpLocation;
+         this.quarantineLocation = quarantineLocation;

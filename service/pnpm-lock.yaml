@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@atproto/pds@0.7.1':
+    hash: 24876c2831e6ea58d3a5c01ba8d91cf3291e62b46bdb4ef280b5bac2b78df7fb
+    path: patches/@atproto__pds@0.7.1.patch
+
 importers:
 
   .:
@@ -13,7 +18,7 @@ importers:
         version: 0.6.0
       '@atproto/pds':
         specifier: 0.7.1
-        version: 0.7.1
+        version: 0.7.1(patch_hash=24876c2831e6ea58d3a5c01ba8d91cf3291e62b46bdb4ef280b5bac2b78df7fb)
     devDependencies:
       '@types/express':
         specifier: ^4.17.25
@@ -2253,7 +2258,7 @@ snapshots:
       '@atproto/jwk': 0.9.0
       zod: 3.25.76
 
-  '@atproto/pds@0.7.1':
+  '@atproto/pds@0.7.1(patch_hash=24876c2831e6ea58d3a5c01ba8d91cf3291e62b46bdb4ef280b5bac2b78df7fb)':
     dependencies:
       '@atproto-labs/fetch': 0.5.1
       '@atproto-labs/fetch-node': 0.6.1

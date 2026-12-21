@@ -18,6 +18,7 @@ Head over to the [ATProto Touchers Discord](https://discord.atprotocol.dev/) to 
     - [Where is the code?](#where-is-the-code)
     - [What is the current status of federation?](#what-is-the-current-status-of-federation)
   - [Self-hosting a PDS](#self-hosting-a-pds)
+    - [Windows (native / experimental)](#windows-native--experimental)
     - [Deploying a PDS onto a VPS](#deploying-a-pds-onto-a-vps)
     - [Open your cloud firewall for HTTP and HTTPS](#open-your-cloud-firewall-for-http-and-https)
     - [Configure DNS for your domain](#configure-dns-for-your-domain)
@@ -82,6 +83,10 @@ The AT Protocol network is open to federation!
 ## Self-hosting a PDS
 
 Self-hosting a Bluesky PDS means running your own Personal Data Server that is capable of federating with the wider Bluesky social network.
+
+### Windows (native / experimental)
+
+For native Windows 10/11 setup (no WSL, no Docker Desktop), see [WINDOWS.md](./WINDOWS.md). This fork's Windows-native path is experimental and currently uses PowerShell scripts to configure and start the PDS with Node.js.
 
 ### Deploying a PDS onto a VPS
 
